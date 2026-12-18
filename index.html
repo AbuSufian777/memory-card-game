@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Card Game 🐱</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+  h1 { font-size: 2rem; margin-bottom: 6px; }
+  .subtitle { color: #aab; margin-bottom: 18px; text-align: center; }
+  .stats {
+    display: flex; gap: 24px; margin-bottom: 18px;
+    background: rgba(255,255,255,0.08);
+    padding: 10px 22px; border-radius: 999px; font-size: 1rem;
+  }
+  .stats b { color: #ffd166; }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    gap: 12px;
+  }
+  .card {
+    width: 80px; height: 100px;
+    perspective: 600px; cursor: pointer;
+  }
+  .card-inner {
+    width: 100%; height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.45s;
+  }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px; font-size: 2.4rem;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .front {
+    background: linear-gradient(145deg, #e94560, #b83a52);
+    color: #fff; font-size: 1.8rem; font-weight: bold;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  }
+  .back {
+    background: #f5f5f5;
+    transform: rotateY(180deg);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  }
+  .card.matched .back { background: #c8f7c5; }
+  .card.matched { cursor: default; }
+  button {
+    margin-top: 22px; padding: 12px 30px;
+    font-size: 1rem; font-weight: bold;
+    background: #ffd166; color: #1a1a2e;
+    border: none; border-radius: 999px; cursor: pointer;
+  }
+  button:hover { background: #ffca3a; }
+  #message { margin-top: 16px; font-size: 1.15rem; min-height: 1.4em; text-align: center; }
+  footer { margin-top: 28px; color: #778; font-size: 0.85rem; }
+  @media (max-width: 420px) {
+    .board { grid-template-columns: repeat(4, 68px); gap: 9px; }
+    .card { width: 68px; height: 88px; }
+    .face { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+  <h1>🐱 Memory Card Game</h1>
+  <p class="subtitle">Flip two cards. If they match, they stay open.<br>Match all 8 pairs in as few moves as you can!</p>
+
+  <div class="stats">
+    <span>Moves: <b id="moves">0</b></span>
+    <span>Pairs: <b id="pairs">0 / 8</b></span>
+    <span>Time: <b id="time">0s</b></span>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <button id="restart">🔀 Shuffle &amp; Restart</button>
+  <p id="message"></p>
+  <footer>Made with HTML, CSS &amp; JavaScript — by Abu Sufian</footer>
+
+<script>
+  // The 8 pictures. Each one appears twice on the board.
+  var pictures = ["🐱", "🐶", "🦊", "🐼", "🦁", "🐸", "🐵", "🦉"];
+
+  var board = document.getElementById("board");
+  var movesText = document.getElementById("moves");
+  var pairsText = document.getElementById("pairs");
+  var timeText = document.getElementById("time");
+  var message = document.getElementById("message");
+
+  var firstCard = null;   // first card flipped in this turn
+  var lockBoard = false;  // stops clicking while two cards are showing
+  var moves = 0;
+  var matchedPairs = 0;
+  var seconds = 0;
+  var timer = null;
+  var gameStarted = false;
+
+  // Simple shuffle (Fisher-Yates)
+  function shuffle(list) {
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = list[i];
+      list[i] = list[j];
+      list[j] = temp;
+    }
+    return list;
+  }
+
+  function startTimer() {
+    timer = setInterval(function () {
+      seconds++;
+      timeText.textContent = seconds + "s";
+    }, 1000);
+  }
+
+  function buildBoard() {
+    board.innerHTML = "";
+    firstCard = null;
+    lockBoard = false;
+    moves = 0;
+    matchedPairs = 0;
+    seconds = 0;
+    gameStarted = false;
+    clearInterval(timer);
+    movesText.textContent = "0";
+    pairsText.textContent = "0 / 8";
+    timeText.textContent = "0s";
+    message.textContent = "";
+
+    var deck = shuffle(pictures.concat(pictures)); // 16 cards
+
+    deck.forEach(function (picture) {
+      var card = document.createElement("div");
+      card.className = "card";
+      card.dataset.picture = picture;
+      card.innerHTML =
+        '<div class="card-inner">' +
+          '<div class="face front">?</div>' +
+          '<div class="face back">' + picture + '</div>' +
+        '</div>';
+      card.addEventListener("click", function () { flipCard(card); });
+      board.appendChild(card);
+    });
+  }
+
+  function flipCard(card) {
+    if (lockBoard) return;
+    if (card === firstCard) return;
+    if (card.classList.contains("matched")) return;
+
+    if (!gameStarted) {
+      gameStarted = true;
+      startTimer();
+    }
+
+    card.classList.add("flipped");
+
+    if (firstCard === null) {
+      firstCard = card;
+      return;
+    }
+
+    // Second card of the turn
+    moves++;
+    movesText.textContent = moves;
+
+    if (firstCard.dataset.picture === card.dataset.picture) {
+      // Match!
+      firstCard.classList.add("matched");
+      card.classList.add("matched");
+      matchedPairs++;
+      pairsText.textContent = matchedPairs + " / 8";
+      firstCard = null;
+
+      if (matchedPairs === 8) {
+        clearInterval(timer);
+        message.textContent =
+          "🎉 You win! All 8 pairs matched in " + moves +
+          " moves and " + seconds + " seconds. Great memory!";
+      }
+    } else {
+      // Not a match — flip both back after a short pause
+      lockBoard = true;
+      var a = firstCard;
+      var b = card;
+      firstCard = null;
+      setTimeout(function () {
+        a.classList.remove("flipped");
+        b.classList.remove("flipped");
+        lockBoard = false;
+      }, 800);
+    }
+  }
+
+  document.getElementById("restart").addEventListener("click", buildBoard);
+  buildBoard();
+</script>
+</body>
+</html>
