@@ -41,5 +41,5 @@ One single `index.html` file, no libraries. Made as a small weekly fun project w
 
 ## Author
 
-Abu Sufian — CSE student at United International University, Dhaka.
+Abu Sufian — CSE student | Open Learner, Dhaka.
 GitHub: [@AbuSufian777](https://github.com/AbuSufian777)
