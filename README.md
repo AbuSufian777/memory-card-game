@@ -1,5 +1,7 @@
 # 🐱 Memory Card Game
 
+
+**▶ Live demo:** https://abusufian777.github.io/memory-card-game/
 A small, fun memory matching game in the browser. Sixteen cards are laid face down — flip two at a time and try to remember where each animal is hiding. Match all 8 pairs to win!
 
 ## How to play
